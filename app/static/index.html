@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLR Citation Graph &amp; Analisis Ko-Sitasi</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>SLR Citation Graph</h1>
+        <span class="subtitle">Ekstraksi Referensi, Graf Paper–Paper &amp; Analisis Ko-Sitasi</span>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" id="modeTabs">
+      <button class="mode-btn active" data-mode="cocitation_journal" title="Graf hubungan antar jurnal yang sering dikutip bersama">
+        Ko-Sitasi Jurnal
+      </button>
+      <button class="mode-btn" data-mode="cocitation_ref" title="Graf dua referensi yang dikutip bersama oleh paper yang sama">
+        Ko-Sitasi Referensi
+      </button>
+      <button class="mode-btn" data-mode="coupling" title="Graf paper-paper dalam korpus yang berbagi referensi">
+        Kopling Paper–Paper
+      </button>
+      <button class="mode-btn" data-mode="direct" title="Graf sitasi langsung Paper -> Referensi & Paper -> Paper">
+        Sitasi Langsung
+      </button>
+    </nav>
+
+    <div class="top-actions">
+      <button class="btn btn-secondary" id="btnViewToggle" title="Beralih antara Graf Interaktif dan Tabel Analisis">
+        Tabel Analisis
+      </button>
+      <button class="btn btn-secondary" id="btnUploadOpen">Input / Upload</button>
+      <button class="btn btn-primary" id="btnExtract">Ekstrak Referensi</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <section class="panel">
+        <h2>Filter &amp; Ambang Batas</h2>
+        <div class="field">
+          <label for="keywordInput">Filter Kata Kunci <small>(koma = OR, &amp;&amp; = AND)</small></label>
+          <input id="keywordInput" type="text" placeholder="contoh: sentinel && cloud, remote sensing" />
+        </div>
+
+        <div class="field" id="wrapMinCitations">
+          <div class="slider-head">
+            <label for="minCitations">Min. Kutipan Referensi (k)</label>
+            <span class="val" id="valMinCitations">2</span>
+          </div>
+          <input id="minCitations" type="range" min="1" max="15" value="2" />
+        </div>
+
+        <div class="field" id="wrapMinCocitation">
+          <div class="slider-head">
+            <label for="minCocitation">Min. Ko-Sitasi (w)</label>
+            <span class="val" id="valMinCocitation">2</span>
+          </div>
+          <input id="minCocitation" type="range" min="1" max="15" value="2" />
+        </div>
+
+        <div class="field hidden" id="wrapMinCoupling">
+          <div class="slider-head">
+            <label for="minCoupling">Min. Referensi Bersama (s)</label>
+            <span class="val" id="valMinCoupling">2</span>
+          </div>
+          <input id="minCoupling" type="range" min="1" max="15" value="2" />
+        </div>
+
+        <div class="field">
+          <div class="slider-head">
+            <label for="maxNodes">Maks. Node Ditampilkan</label>
+            <span class="val" id="valMaxNodes">120</span>
+          </div>
+          <input id="maxNodes" type="range" min="20" max="300" step="10" value="120" />
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Metrik Jaringan</h2>
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-label">Node</span><strong id="kpiNodes">0</strong></div>
+          <div class="kpi"><span class="kpi-label">Edge</span><strong id="kpiEdges">0</strong></div>
+          <div class="kpi"><span class="kpi-label">Density</span><strong id="kpiDensity">0</strong></div>
+          <div class="kpi"><span class="kpi-label">Modularity</span><strong id="kpiModularity">0</strong></div>
+        </div>
+        <div class="corpus-mini" id="corpusSummary">
+          Memuat ringkasan korpus...
+        </div>
+      </section>
+
+      <section class="panel legend-panel">
+        <h2>Klaster Louvain (<span id="kpiClusters">0</span>)</h2>
+        <div class="seed-legend">
+          <span class="dot seed-dot"></span> Paper Seed (Korpus SLR)
+        </div>
+        <div id="clusterList" class="cluster-list"></div>
+      </section>
+
+      <section class="panel export-panel">
+        <h2>Ekspor Hasil</h2>
+        <div class="export-btns">
+          <a class="btn btn-sm" href="/api/export/csv/top_journals">CSV Top Jurnal</a>
+          <a class="btn btn-sm" href="/api/export/csv/top_references">CSV Top Referensi</a>
+          <a class="btn btn-sm" href="/api/export/csv/studi_referensi">CSV Studi–Ref</a>
+          <button class="btn btn-sm" id="btnExportGraphml">GraphML (Gephi)</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Main View -->
+    <main class="main-stage">
+      <!-- Graph Container -->
+      <div id="graphView" class="graph-view">
+        <div class="top-highlight-banner" id="topBanner">
+          <span class="badge">Ko-Sitasi Tertinggi</span>
+          <span id="topBannerText">Memuat data...</span>
+        </div>
+
+        <canvas id="graphCanvas"></canvas>
+
+        <div class="canvas-controls">
+          <button id="btnZoomIn" title="Perbesar">+</button>
+          <button id="btnZoomOut" title="Perkecil">−</button>
+          <button id="btnZoomReset" title="Reset Tampilan">Reset</button>
+          <button id="btnReheat" title="Tata Ulang Layout">Layout</button>
+        </div>
+
+        <div id="hoverTooltip" class="tooltip hidden"></div>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="empty-state hidden">
+          <h3>Belum Ada Referensi Terekstrak / Tidak Ada Node yang Cocok</h3>
+          <p id="emptyReason">Klik <strong>Ekstrak Referensi</strong> untuk mengambil daftar pustaka dari OpenAlex, Crossref, Semantic Scholar, dan PDF lokal, atau turunkan ambang batas slider di sebelah kiri.</p>
+          <button class="btn btn-primary" id="btnEmptyExtract">Ekstrak Referensi Sekarang</button>
+        </div>
+      </div>
+
+      <!-- Analytics Table View -->
+      <div id="tableView" class="table-view hidden">
+        <div class="subtabs">
+          <button class="subtab active" data-tab="journals">Ranking Jurnal Ko-Sitasi</button>
+          <button class="subtab" data-tab="journalPairs">Pasangan Jurnal (J1–J2)</button>
+          <button class="subtab" data-tab="refs">Ranking Referensi Ko-Sitasi</button>
+          <button class="subtab" data-tab="refPairs">Pasangan Referensi &amp; Kopling</button>
+          <button class="subtab" data-tab="studies">Korpus &amp; Tabel Panjang</button>
+        </div>
+        <div class="table-content" id="tableContent"></div>
+      </div>
+    </main>
+
+    <!-- Right Node Inspector -->
+    <aside class="inspector hidden" id="inspector">
+      <div class="inspector-head">
+        <span class="badge" id="inspType">Node</span>
+        <button class="close-btn" id="btnCloseInspector">&times;</button>
+      </div>
+      <h3 id="inspTitle">-</h3>
+      <p class="insp-meta" id="inspMeta"></p>
+      <div class="insp-metrics" id="inspMetrics"></div>
+      <div id="inspLinks" class="insp-links"></div>
+      <h4>Koneksi Terkuat</h4>
+      <ul id="inspNeighbors" class="neighbor-list"></ul>
+    </aside>
+  </div>
+
+  <!-- Upload / Input Modal -->
+  <div id="uploadModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Input Dataset Jurnal / Paper</h3>
+        <button class="close-btn" id="btnCloseModal">&times;</button>
+      </div>
+      <p class="modal-desc">Unggah file <code>.csv</code> (hasil Scopus/SLR), <code>.ris</code>, <code>.bib</code> (BibTeX), atau tempel daftar DOI — mirip <em>citationgraph.org</em>.</p>
+      <form id="uploadForm">
+        <div class="field">
+          <label for="fileInput">File Korpus (.csv, .ris, .bib)</label>
+          <input id="fileInput" type="file" accept=".csv,.ris,.bib,.bibtex,.txt" />
+        </div>
+        <div class="field">
+          <label for="textInput">Atau Tempel Daftar DOI / BibTeX / RIS</label>
+          <textarea id="textInput" rows="5" placeholder="10.1371/journal.pone.0272300&#10;10.1007/s42452-023-05280-4"></textarea>
+        </div>
+        <div class="field">
+          <label for="emailInput">Email (Opsional, untuk OpenAlex polite pool)</label>
+          <input id="emailInput" type="email" placeholder="nama@kampus.ac.id" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" id="btnResetDefault">Muat Ulang Dataset Bawaan</button>
+          <button type="submit" class="btn btn-primary">Proses &amp; Ekstrak Referensi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Progress Toast -->
+  <div id="progressToast" class="progress-toast hidden">
+    <div class="progress-header">
+      <strong id="progressTitle">Mengekstrak Referensi...</strong>
+      <span id="progressCounter">0 / 0</span>
+    </div>
+    <div class="progress-bar-bg"><div id="progressBar" class="progress-bar"></div></div>
+    <small id="progressMsg">Menghubungi OpenAlex / Crossref / PDF...</small>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

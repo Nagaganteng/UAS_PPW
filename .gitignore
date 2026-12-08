@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+.venv/
+venv/
+data/cache/
+data/_uploaded_corpus.csv
+.DS_Store
+Thumbs.db

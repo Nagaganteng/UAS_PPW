@@ -1,0 +1,16 @@
+services:
+  citation-graph:
+    build: .
+    container_name: slr-citation-graph-${STUDENT_ID:-067}
+    ports:
+      # Ubah HOST_PORT di file .env agar berbeda untuk setiap mahasiswa (default 9034)
+      - "${HOST_PORT:-9034}:${CONTAINER_PORT:-9034}"
+    environment:
+      - PORT=${CONTAINER_PORT:-9034}
+      - DATA_DIR=/app/data
+      - OPENALEX_EMAIL=${OPENALEX_EMAIL:-}
+      - S2_API_KEY=${S2_API_KEY:-}
+      - OPENALEX_API_KEY=${OPENALEX_API_KEY:-}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
